@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: resilientpay-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:h2:mem:resilientpay;DB_CLOSE_DELAY=-1;MODE=PostgreSQL}
+    username: ${DATABASE_USER:sa}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+resilientpay:
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+  freshness-window-hours: 24
+  idempotency-ttl-seconds: 86400
