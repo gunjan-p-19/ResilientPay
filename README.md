@@ -1,4 +1,5 @@
 # ResilientPay — Fault-Tolerant Distributed Payment Infrastructure
+**Live Interactive Demo:** [Launch ResilientPay Prototype](https://resilientpay-frontend.vercel.app/)
 
 > **Problem Statement:** How can we make financial transactions reliable even when the underlying communication network is unreliable—preventing duplicate settlements across intermittent connectivity, high device mobility, network partitions, and backend crashes?
 
