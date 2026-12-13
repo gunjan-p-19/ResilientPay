@@ -1,0 +1,21 @@
+scale,protocol,delivery_success_pct,p95_latency_sec,throughput_tx_sec,bandwidth_copies_per_tx,avg_recovery_sec,duplicate_settlements
+10,Basic Gossip,61.2,12.81,25.5,18.93,19.72,0
+10,Epidemic Routing,69.2,9.79,37.8,28.6,15.29,0
+10,Spray & Wait (L=6),79.6,7.71,55.7,5.02,13.04,0
+10,PRoPHET,87.6,6.15,76.1,4.02,10.73,0
+10,ResilientPay Adaptive Hybrid,99.2,3.44,372.0,1.5,1.83,0
+100,Basic Gossip,50.4,16.29,20.3,30.22,19.95,0
+100,Epidemic Routing,64.0,11.84,34.3,45.45,15.46,0
+100,Spray & Wait (L=6),71.2,8.93,51.5,4.98,12.88,0
+100,PRoPHET,78.0,6.92,72.2,3.98,10.61,0
+100,ResilientPay Adaptive Hybrid,98.0,3.39,441.0,1.5,1.76,0
+1000,Basic Gossip,47.2,19.52,18.3,40.91,19.99,0
+1000,Epidemic Routing,62.0,14.13,33.0,61.34,15.49,0
+1000,Spray & Wait (L=6),70.8,10.22,51.7,4.9,12.52,0
+1000,PRoPHET,79.2,7.76,76.2,3.9,10.31,0
+1000,ResilientPay Adaptive Hybrid,99.6,3.2,522.9,1.51,1.86,0
+10000,Basic Gossip,46.4,22.37,17.9,51.94,19.96,0
+10000,Epidemic Routing,59.2,16.08,32.2,77.83,15.47,0
+10000,Spray & Wait (L=6),68.8,11.41,51.3,4.96,12.64,0
+10000,PRoPHET,78.8,8.52,78.6,3.96,10.41,0
+10000,ResilientPay Adaptive Hybrid,99.6,3.38,597.6,1.54,1.91,0

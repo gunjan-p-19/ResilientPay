@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: resilientpay-backend
+    runtime: docker
+    rootDir: backend
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USER
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: REDIS_ENABLED
+        value: "false"

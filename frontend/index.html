@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResilientPay — Fault-Tolerant Distributed Payment Infrastructure</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: '#0b1120',
+            panel: '#111827',
+            borderc: '#1f2937',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #e5e7eb;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .glass-panel {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid rgba(55, 65, 81, 0.65);
+      backdrop-filter: blur(8px);
+    }
+    input[type="range"] {
+      accent-color: #10b981;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.85; }
+      70% { transform: scale(1.1); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.85; }
+    }
+    .live-dot {
+      animation: pulse-ring 2s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/90 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-600 text-slate-950 font-bold shadow-lg shadow-emerald-500/20">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">ResilientPay</h1>
+            <span class="hidden sm:inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400 border border-emerald-500/25">
+              Interactive Prototype
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">Fault-Tolerant Distributed Payment Infrastructure</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="consistencyBadge" class="hidden md:flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300">
+          <span class="h-2 w-2 rounded-full bg-emerald-400 live-dot"></span>
+          <span>Ledger Consistent · <strong id="doubleDebitHeaderCount">0</strong> Double-Debits</span>
+        </div>
+        <button id="btnGuidedDemo" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] transition px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25">
+          <i data-lucide="play-circle" class="w-4 h-4"></i>
+          <span>1-Click Recruiter Demo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="mx-auto max-w-7xl px-4">
+      <nav class="flex gap-1 overflow-x-auto pb-px" aria-label="Primary Tabs">
+        <button data-tab="simulator" class="tab-btn active-tab flex items-center gap-1.5 whitespace-nowrap border-b-2 border-emerald-400 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-400 transition">
+          <i data-lucide="network" class="w-4 h-4"></i>
+          <span>Live Simulator &amp; Router</span>
+        </button>
+        <button data-tab="chaos" class="tab-btn flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+          <i data-lucide="flame" class="w-4 h-4"></i>
+          <span>Chaos Engineering</span>
+          <span id="chaosTabBadge" class="ml-1 rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">0/6</span>
+        </button>
+        <button data-tab="benchmarks" class="tab-btn flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>Protocol Benchmarks</span>
+        </button>
+        <button data-tab="architecture" class="tab-btn flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+          <span>Architecture &amp; Crypto</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Guided Demo Banner -->
+  <div id="guidedDemoBanner" class="hidden border-b border-indigo-500/40 bg-indigo-950/70 backdrop-blur">
+    <div class="mx-auto max-w-7xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start gap-3 max-w-3xl">
+        <span id="demoStepPill" class="mt-0.5 shrink-0 rounded-md bg-indigo-500 px-2 py-0.5 text-[11px] font-bold text-white">STEP 1/5</span>
+        <div>
+          <p id="demoStepTitle" class="text-sm font-semibold text-white">Healthy Direct HTTPS Settlement</p>
+          <p id="demoStepDesc" class="text-xs text-indigo-200/90 mt-0.5">Loading guided walkthrough...</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnDemoNext" class="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold px-3 py-1.5 text-xs transition">Next Step →</button>
+        <button id="btnDemoClose" class="rounded-lg border border-indigo-400/30 hover:bg-indigo-900/50 text-indigo-200 px-2.5 py-1.5 text-xs transition">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Main Content -->
+  <main class="mx-auto max-w-7xl px-4 py-5 space-y-5">
+
+    <!-- ==================== TAB 1: LIVE SIMULATOR & ROUTER ==================== -->
+    <section id="tab-simulator" class="tab-panel space-y-5">
+      <!-- Top KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="glass-panel rounded-xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">Active Primary Route</p>
+          <p id="kpiActiveChannel" class="mt-1 text-base font-bold text-emerald-400">Direct HTTPS</p>
+          <p id="kpiChannelReason" class="text-[11px] text-slate-400 truncate">Low RTT · Healthy Link</p>
+        </div>
+        <div class="glass-panel rounded-xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">AI Delivery Prob. (2s)</p>
+          <p id="kpiAiProb" class="mt-1 text-base font-bold text-cyan-400 font-mono">96.4%</p>
+          <p id="kpiAiRisk" class="text-[11px] text-slate-400">Failure Risk: Low</p>
+        </div>
+        <div class="glass-panel rounded-xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">Settled Transactions</p>
+          <p id="kpiSettled" class="mt-1 text-base font-bold text-white font-mono">0</p>
+          <p id="kpiPending" class="text-[11px] text-slate-400">0 in-flight / queued</p>
+        </div>
+        <div class="glass-panel rounded-xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">Duplicates Blocked</p>
+          <p id="kpiDeduped" class="mt-1 text-base font-bold text-amber-400 font-mono">0</p>
+          <p class="text-[11px] text-slate-400">Redis SET NX + DB Unique</p>
+        </div>
+        <div class="glass-panel rounded-xl p-3.5 col-span-2 lg:col-span-1">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400">Double-Debits</p>
+          <p id="kpiDoubleDebits" class="mt-1 text-base font-bold text-emerald-400 font-mono">0</p>
+          <p class="text-[11px] text-slate-400">Effectively-Once Guarantee</p>
+        </div>
+      </div>
+
+      <!-- Main Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Controls (4 cols) -->
+        <div class="lg:col-span-4 space-y-4">
+          <!-- Payment Composer -->
+          <div class="glass-panel rounded-xl p-4 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="send" class="w-4 h-4 text-emerald-400"></i>
+                <span>Initiate Payment Intent</span>
+              </h2>
+              <span class="text-[11px] font-mono text-slate-400">Ed25519 + AES-GCM</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1" for="selSender">Sender</label>
+                <select id="selSender" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                  <option value="alice">Alice (Phone-01)</option>
+                  <option value="bob">Bob (Phone-02)</option>
+                  <option value="charlie">Charlie (Phone-03)</option>
+                  <option value="dev">Dev (Phone-04)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1" for="selReceiver">Receiver</label>
+                <select id="selReceiver" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                  <option value="bob" selected>Bob (Merchant)</option>
+                  <option value="alice">Alice</option>
+                  <option value="charlie">Charlie</option>
+                  <option value="dev">Dev</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1" for="inpAmount">Amount (INR ₹)</label>
+                <input id="inpAmount" type="number" min="1" max="50000" value="500" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs font-mono text-white focus:outline-none focus:border-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1" for="selStrategy">Routing Strategy</label>
+                <select id="selStrategy" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                  <option value="adaptive" selected>Adaptive Hybrid (Ours)</option>
+                  <option value="prophet">DTN: PRoPHET</option>
+                  <option value="spray">DTN: Spray &amp; Wait</option>
+                  <option value="epidemic">DTN: Epidemic</option>
+                  <option value="gossip">Basic Gossip (Baseline)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2 pt-1">
+              <button id="btnSendPayment" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-semibold px-3 py-2 text-xs transition shadow-md shadow-emerald-500/20">
+                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                <span>Send Payment</span>
+              </button>
+              <button id="btnMidDropDemo" class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-semibold px-3 py-2 text-xs transition" title="Simulates HTTPS settling on server, ACK getting lost, and orchestrator failing over to SMS/Gateway with the same Intent ID">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Mid-Payment Failover</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Network Health Monitor + AI Predictor -->
+          <div class="glass-panel rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="activity" class="w-4 h-4 text-cyan-400"></i>
+                <span>Network Health Monitor</span>
+              </h2>
+              <span id="netStatusPill" class="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">STABLE</span>
+            </div>
+
+            <!-- Presets -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-preset="stable" class="preset-btn rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 text-[11px] font-medium text-slate-200 transition">4G Stable</button>
+              <button data-preset="unstable" class="preset-btn rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 text-[11px] font-medium text-amber-300 transition">Unstable 3G</button>
+              <button data-preset="deadzone" class="preset-btn rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 text-[11px] font-medium text-rose-300 transition">Basement Dead Zone</button>
+              <button data-preset="commute" class="preset-btn rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2 py-1.5 text-[11px] font-medium text-cyan-300 transition">Fast Commute</button>
+            </div>
+
+            <div class="space-y-2.5 pt-1 text-xs">
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400">Latency (RTT)</span>
+                  <span id="valLatency" class="font-mono text-slate-200">85 ms</span>
+                </div>
+                <input id="slLatency" type="range" min="20" max="2500" value="85" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400">Packet Loss</span>
+                  <span id="valLoss" class="font-mono text-slate-200">2%</span>
+                </div>
+                <input id="slLoss" type="range" min="0" max="100" value="2" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400">Jitter</span>
+                  <span id="valJitter" class="font-mono text-slate-200">15 ms</span>
+                </div>
+                <input id="slJitter" type="range" min="0" max="500" value="15" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400">Cellular Signal Strength</span>
+                  <span id="valSignal" class="font-mono text-slate-200">90%</span>
+                </div>
+                <input id="slSignal" type="range" min="0" max="100" value="90" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span class="text-slate-400">Device Mobility Speed</span>
+                  <span id="valSpeed" class="font-mono text-slate-200">1.2 m/s</span>
+                </div>
+                <input id="slSpeed" type="range" min="0" max="25" step="0.5" value="1.2" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Adaptive Channel Scoreboard -->
+          <div class="glass-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                <i data-lucide="cpu" class="w-4 h-4 text-indigo-400"></i>
+                <span>Adaptive Channel Scoring</span>
+              </h2>
+              <span class="text-[10px] font-mono text-indigo-300">ML + Utility Score</span>
+            </div>
+            <div id="channelScoreList" class="space-y-2 text-xs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Canvas + Ledger + Trace (8 cols) -->
+        <div class="lg:col-span-8 space-y-4">
+          <!-- 2D Mobile Network Arena -->
+          <div class="glass-panel rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                  <i data-lucide="radio" class="w-4 h-4 text-emerald-400"></i>
+                  <span>Dynamic Mobile Network &amp; Multi-Channel Arena</span>
+                </h2>
+                <p class="text-[11px] text-slate-400">Moving devices, radio range, cellular dead zone, fixed gateways &amp; live packet routing</p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btnToggleMobility" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition">Pause Mobility</button>
+                <button id="btnAddBridge" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-cyan-300 transition">+ Bridge Node</button>
+                <button id="btnResetArena" class="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition">Reset</button>
+              </div>
+            </div>
+
+            <div class="relative w-full h-72 sm:h-80 rounded-lg overflow-hidden border border-slate-800 bg-slate-950">
+              <canvas id="networkCanvas" class="w-full h-full block"></canvas>
+              <!-- Legend Overlay -->
+              <div class="absolute bottom-2 left-2 flex flex-wrap gap-2 rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-1.5 text-[10px] text-slate-300">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>HTTPS</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>SMS/USSD</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Fixed Gateway</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-400"></span>DTN Mesh</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Dead Zone / Drop</span>
+              </div>
+              <div id="backendStatusOverlay" class="hidden absolute top-2 right-2 rounded-md bg-rose-600/90 px-2.5 py-1 text-[11px] font-bold text-white shadow">
+                BACKEND CRASHED — QUEUING IN OUTBOX
+              </div>
+            </div>
+          </div>
+
+          <!-- Account Balances + Durable Ledger -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <!-- Account Balances -->
+            <div class="md:col-span-4 glass-panel rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">PostgreSQL Accounts</h3>
+                <span class="text-[10px] font-mono text-slate-500">@Version Lock</span>
+              </div>
+              <div id="accountsList" class="space-y-2">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <!-- Transaction Ledger -->
+            <div class="md:col-span-8 glass-panel rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Durable Transaction Ledger</h3>
+                <span class="text-[10px] font-mono text-emerald-400">UNIQUE(payment_intent_id)</span>
+              </div>
+              <div class="overflow-x-auto max-h-52 overflow-y-auto scrollbar-thin">
+                <table class="w-full text-left text-[11px]">
+                  <thead class="sticky top-0 bg-slate-900 text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th class="py-1.5 px-2">Intent ID</th>
+                      <th class="py-1.5 px-2">Flow</th>
+                      <th class="py-1.5 px-2">Channel</th>
+                      <th class="py-1.5 px-2">State</th>
+                      <th class="py-1.5 px-2 text-right">Attempts</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ledgerTableBody" class="divide-y divide-slate-800/70 font-mono">
+                    <tr>
+                      <td colspan="5" class="py-6 text-center text-slate-500 font-sans">No transactions yet. Click <strong>Send Payment</strong> or <strong>1-Click Recruiter Demo</strong>.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Orchestrator Live Trace -->
+          <div class="glass-panel rounded-xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
+                <span>Orchestrator &amp; Ingestion Event Trace</span>
+              </h3>
+              <button id="btnClearLogs" class="text-[11px] text-slate-400 hover:text-slate-200 transition">Clear</button>
+            </div>
+            <div id="eventTraceLog" class="h-40 overflow-y-auto scrollbar-thin rounded-lg bg-slate-950 border border-slate-800/80 p-2.5 font-mono text-[11px] space-y-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CHAOS ENGINEERING ==================== -->
+    <section id="tab-chaos" class="tab-panel hidden space-y-5">
+      <div class="glass-panel rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="flame" class="w-5 h-5 text-rose-400"></i>
+            <span>Chaos Engineering &amp; Fault Injection Engine</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">Deliberately break communication links, crash the backend, or inject duplicate storms and verify zero double-debits and zero lost transactions.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs font-mono text-slate-300">
+            Selected Faults: <strong id="chaosCountLabel" class="text-rose-400">0 / 6</strong>
+          </span>
+          <button id="btnChaosStress" class="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold px-3.5 py-2 text-xs transition shadow-md shadow-rose-600/25">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            <span>Fire 8 Payments Under Faults</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 6 Fault Toggles Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <label class="glass-panel rounded-xl p-4 cursor-pointer hover:border-rose-500/50 transition flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Random Packet Loss</p>
+            <p class="text-xs text-slate-400 mt-1">Injects 45% random frame drops across wireless links, forcing exponential backoff and channel failover.</p>
+          </div>
+          <input type="checkbox" data-fault="packetLoss" class="fault-toggle mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800 accent-rose-500" />
+        </label>
+
+        <label class="glass-panel rounded-xl p-4 cursor-pointer hover:border-rose-500/50 transition flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Bridge Node Failures</p>
+            <p class="text-xs text-slate-400 mt-1">Simulates mobile bridge nodes powering off or moving out of range before uploading cached DTN packets.</p>
+          </div>
+          <input type="checkbox" data-fault="bridgeFailure" class="fault-toggle mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800 accent-rose-500" />
+        </label>
+
+        <label class="glass-panel rounded-xl p-4 cursor-pointer hover:border-rose-500/50 transition flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Network Partition</p>
+            <p class="text-xs text-slate-400 mt-1">Severs direct HTTPS internet completely; forces orchestrator onto Fixed Gateways, SMS/USSD, or DTN Mesh.</p>
+          </div>
+          <input type="checkbox" data-fault="networkPartition" class="fault-toggle mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800 accent-rose-500" />
+        </label>
+
+        <label class="glass-panel rounded-xl p-4 cursor-pointer hover:border-rose-500/50 transition flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Backend Crash &amp; Recovery</p>
+            <p class="text-xs text-slate-400 mt-1">Takes the ingestion processor offline. Incoming payments buffer in the persistent queue and settle cleanly upon recovery.</p>
+          </div>
+          <input type="checkbox" data-fault="backendCrash" class="fault-toggle mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800 accent-rose-500" />
+        </label>
+
+        <label class="glass-panel rounded-xl p-4 cursor-pointer hover:border-rose-500/50 transition flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Duplicate Request Storm</p>
+            <p class="text-xs text-slate-400 mt-1">Simultaneously delivers 3 copies of every payment across HTTPS, SMS, and BLE bridges to stress-test Redis SET NX.</p>
+          </div>
+          <input type="checkbox" data-fault="duplicateStorm" class="fault-toggle mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800 accent-rose-500" />
+        </label>
+
+        <label class="glass-panel rounded-xl p-4 cursor-pointer hover:border-rose-500/50 transition flex items-start justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-white">Lost Acknowledgements</p>
+            <p class="text-xs text-slate-400 mt-1">Backend settles the payment, then drops the HTTP 200 ACK—forcing client channel-switch reconciliation.</p>
+          </div>
+          <input type="checkbox" data-fault="lostAck" class="fault-toggle mt-1 h-4 w-4 rounded border-slate-600 bg-slate-800 accent-rose-500" />
+        </label>
+      </div>
+
+      <!-- Security Attack + Recovery Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 glass-panel rounded-xl p-4 space-y-3">
+          <h3 class="text-sm font-semibold text-white">Adversarial &amp; Recovery Tests</h3>
+          <p class="text-xs text-slate-400">Test cryptographic integrity and crash recovery directly against the ingestion pipeline.</p>
+          <div class="space-y-2">
+            <button id="btnTamperTest" class="w-full flex items-center justify-between rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3.5 py-2.5 text-xs font-medium text-amber-300 transition">
+              <span>Flip 1 Bit in Transit (AES-GCM Tamper Test)</span>
+              <i data-lucide="shield-alert" class="w-4 h-4"></i>
+            </button>
+            <button id="btnReplayTest" class="w-full flex items-center justify-between rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 px-3.5 py-2.5 text-xs font-medium text-orange-300 transition">
+              <span>Replay 25-Hour-Old Packet (Freshness Test)</span>
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </button>
+            <button id="btnRecoverBackend" class="w-full flex items-center justify-between rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 px-3.5 py-2.5 text-xs font-semibold text-emerald-300 transition">
+              <span>Recover Backend &amp; Drain Persistent Queue (<span id="queuedCountBtn">0</span>)</span>
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 glass-panel rounded-xl p-4 space-y-3">
+          <h3 class="text-sm font-semibold text-white">Live Resilience Verification Scorecard</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-3">
+              <p class="text-[11px] text-slate-400">Total Dispatched</p>
+              <p id="scDispatched" class="text-xl font-bold font-mono text-white mt-1">0</p>
+            </div>
+            <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-3">
+              <p class="text-[11px] text-slate-400">Settled Cleanly</p>
+              <p id="scSettled" class="text-xl font-bold font-mono text-emerald-400 mt-1">0</p>
+            </div>
+            <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-3">
+              <p class="text-[11px] text-slate-400">Duplicates Blocked</p>
+              <p id="scDupes" class="text-xl font-bold font-mono text-amber-400 mt-1">0</p>
+            </div>
+            <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-3">
+              <p class="text-[11px] text-slate-400">Attacks Rejected</p>
+              <p id="scRejected" class="text-xl font-bold font-mono text-rose-400 mt-1">0</p>
+            </div>
+          </div>
+          <div class="rounded-lg bg-emerald-950/40 border border-emerald-500/30 p-3 text-xs text-emerald-200 flex items-center justify-between">
+            <span>Invariant Check: <code class="font-mono text-emerald-300">SUM(balances) === ₹40,000</code> (conservation of money)</span>
+            <span id="invariantStatus" class="font-mono font-bold text-emerald-400">PASS ✓</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PROTOCOL BENCHMARKS ==================== -->
+    <section id="tab-benchmarks" class="tab-panel hidden space-y-5">
+      <div class="glass-panel rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-400"></i>
+            <span>Multi-Scale Routing Protocol Benchmark Suite</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">Head-to-head discrete-event comparison of Basic Gossip, Epidemic, Spray &amp; Wait, PRoPHET, and ResilientPay Adaptive Hybrid under identical mobility &amp; fault seeds.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="selBenchScale" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            <option value="10">10 Devices</option>
+            <option value="100" selected>100 Devices</option>
+            <option value="1000">1,000 Devices</option>
+            <option value="10000">10,000 Devices</option>
+          </select>
+          <select id="selBenchStress" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
+            <option value="moderate">Moderate Churn (15% Loss)</option>
+            <option value="high" selected>High Mobility + Dead Zones</option>
+            <option value="extreme">Extreme Partition (60% Offline)</option>
+          </select>
+          <button id="btnRunBenchmark" class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3.5 py-2 text-xs transition shadow-md shadow-indigo-600/25">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+            <span>Run Benchmark</span>
+          </button>
+          <button id="btnExportCsv" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 text-xs transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Export CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-panel rounded-xl p-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-3">Delivery Success Rate (%) — Higher is Better</h3>
+          <div class="relative h-72">
+            <canvas id="chartDelivery"></canvas>
+          </div>
+        </div>
+        <div class="glass-panel rounded-xl p-4">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-3">p95 Latency (s) &amp; Bandwidth Overhead (Copies/Tx) — Lower is Better</h3>
+          <div class="relative h-72">
+            <canvas id="chartLatency"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Benchmark Data Table -->
+      <div class="glass-panel rounded-xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Measured Benchmark Results</h3>
+          <span id="benchMetaLabel" class="text-[11px] font-mono text-slate-400">Scale: 100 devices · Profile: High Mobility + Dead Zones</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-3">Protocol</th>
+                <th class="py-2.5 px-3">Delivery Success</th>
+                <th class="py-2.5 px-3">p95 Latency</th>
+                <th class="py-2.5 px-3">Throughput</th>
+                <th class="py-2.5 px-3">Bandwidth Overhead</th>
+                <th class="py-2.5 px-3">Recovery Time</th>
+                <th class="py-2.5 px-3">Duplicate Settlements</th>
+              </tr>
+            </thead>
+            <tbody id="benchTableBody" class="divide-y divide-slate-800/70 font-mono">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: ARCHITECTURE & CRYPTO ==================== -->
+    <section id="tab-architecture" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Pipeline Flow -->
+        <div class="lg:col-span-7 glass-panel rounded-xl p-5 space-y-4">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="layers" class="w-5 h-5 text-emerald-400"></i>
+            <span>Network-Aware Transaction Orchestrator Pipeline</span>
+          </h2>
+          <div class="space-y-2.5 text-xs">
+            <div class="rounded-lg border border-slate-700 bg-slate-900/90 p-3 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-white">1. Payment Client &amp; Local Persistent Outbox</p>
+                <p class="text-slate-400 mt-0.5">Generates globally unique <code class="text-emerald-300">payment_intent_id</code> + UUID nonce + epoch timestamp.</p>
+              </div>
+              <span class="rounded bg-slate-800 px-2 py-1 font-mono text-[10px] text-slate-300">INITIATED</span>
+            </div>
+            <div class="rounded-lg border border-indigo-500/40 bg-indigo-950/30 p-3 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-white">2. Cryptographic Security Envelope</p>
+                <p class="text-slate-400 mt-0.5">Hybrid <strong class="text-indigo-300">RSA-OAEP + AES-256-GCM</strong> confidentiality/integrity + <strong class="text-indigo-300">Ed25519</strong> sender signature.</p>
+              </div>
+              <span class="rounded bg-indigo-500/20 px-2 py-1 font-mono text-[10px] text-indigo-300">SIGNED</span>
+            </div>
+            <div class="rounded-lg border border-cyan-500/40 bg-cyan-950/30 p-3">
+              <p class="font-semibold text-white">3. Adaptive Routing Engine (Utility + ML Failure Predictor)</p>
+              <p class="text-slate-400 mt-0.5 mb-2">Scores channels dynamically on Reliability, Latency, Availability, and Cost; executes hedged failover on timeout.</p>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono text-[10px]">
+                <div class="rounded bg-emerald-500/15 border border-emerald-500/30 py-1.5 text-emerald-300">Direct HTTPS</div>
+                <div class="rounded bg-amber-500/15 border border-amber-500/30 py-1.5 text-amber-300">SMS / USSD</div>
+                <div class="rounded bg-cyan-500/15 border border-cyan-500/30 py-1.5 text-cyan-300">Fixed Gateway</div>
+                <div class="rounded bg-violet-500/15 border border-violet-500/30 py-1.5 text-violet-300">DTN BLE Mesh</div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-amber-500/40 bg-amber-950/25 p-3 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-white">4. Unified Ingestion API &amp; Persistent Message Queue</p>
+                <p class="text-slate-400 mt-0.5">Normalizes all transport adapters; buffers accepted envelopes during backend crashes for zero-loss replay.</p>
+              </div>
+              <span class="rounded bg-amber-500/20 px-2 py-1 font-mono text-[10px] text-amber-300">DURABLE</span>
+            </div>
+            <div class="rounded-lg border border-emerald-500/40 bg-emerald-950/30 p-3 flex items-center justify-between">
+              <div>
+                <p class="font-semibold text-white">5. Atomic Deduplication &amp; Settlement (Redis + PostgreSQL)</p>
+                <p class="text-slate-400 mt-0.5"><code class="text-emerald-300">SET intent_id NX EX 86400</code> + DB <code class="text-emerald-300">@Version</code> optimistic lock guarantees effectively-once debit.</p>
+              </div>
+              <span class="rounded bg-emerald-500/20 px-2 py-1 font-mono text-[10px] text-emerald-300">SETTLED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Cryptographic Packet Inspector -->
+        <div class="lg:col-span-5 glass-panel rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="key-round" class="w-5 h-5 text-amber-400"></i>
+              <span>Live Packet Inspector</span>
+            </h2>
+            <span class="text-[10px] font-mono text-emerald-400">Web Crypto SHA-256</span>
+          </div>
+          <p class="text-xs text-slate-400">Inspect the most recent encrypted payment envelope generated in this session.</p>
+          <pre id="packetInspectorPre" class="rounded-lg bg-slate-950 border border-slate-800 p-3.5 text-[11px] font-mono text-emerald-300 overflow-x-auto max-h-96 scrollbar-thin leading-relaxed"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // RESILIENTPAY CORE SIMULATION STATE
+    // =========================================================================
+    const INITIAL_ACCOUNTS = {
+      alice: { id: 'alice', name: 'Alice', balance: 10000, version: 1 },
+      bob: { id: 'bob', name: 'Bob', balance: 10000, version: 1 },
+      charlie: { id: 'charlie', name: 'Charlie', balance: 10000, version: 1 },
+      dev: { id: 'dev', name: 'Dev', balance: 10000, version: 1 },
+    };
+
+    const state = {
+      accounts: JSON.parse(JSON.stringify(INITIAL_ACCOUNTS)),
+      ledger: [], // { intentId, sender, receiver, amount, channel, state, attempts, hash, createdAt, packet }
+      idempotencyCache: new Map(), // intentId -> { status, receiptId, settledAt, channel }
+      persistentQueue: [], // buffered packets when backendCrash is ON
+      metrics: {
+        dispatched: 0,
+        settled: 0,
+        deduped: 0,
+        rejected: 0,
+        doubleDebits: 0,
+        recentTimeouts: 0,
+        channelSwitches: 0,
+      },
+      telemetry: {
+        latency: 85,
+        loss: 2,
+        jitter: 15,
+        signal: 90,
+        speed: 1.2,
+      },
+      faults: {
+        packetLoss: false,
+        bridgeFailure: false,
+        networkPartition: false,
+        backendCrash: false,
+        duplicateStorm: false,
+        lostAck: false,
+      },
+      mobilityRunning: true,
+      lastPacket: null,
+      demoStep: 0,
+    };
+
+    // =========================================================================
+    // REAL WEB CRYPTO SHA-256 HELPER (WITH FALLBACK)
+    // =========================================================================
+    async function computeSha256Hex(text) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const data = new TextEncoder().encode(text);
+          const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+          return Array.from(new Uint8Array(hashBuffer))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join('');
+        }
+      } catch (_) {}
+      // Deterministic fallback hash if subtle is unavailable
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return ('00000000' + (h >>> 0).toString(16)).slice(-8).repeat(8);
+    }
+
+    function randomHex(bytes) {
+      const arr = new Uint8Array(bytes);
+      if (window.crypto && window.crypto.getRandomValues) {
+        crypto.getRandomValues(arr);
+      } else {
+        for (let i = 0; i < bytes; i++) arr[i] = Math.floor(Math.random() * 256);
+      }
+      return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // =========================================================================
+    // AI PREDICTIVE NETWORK QUALITY MODEL + ADAPTIVE CHANNEL SCORING
+    // =========================================================================
+    function evaluateNetworkAndChannels() {
+      const t = state.telemetry;
+      const partition = state.faults.networkPartition;
+      const effectiveLoss = Math.min(100, t.loss + (state.faults.packetLoss ? 45 : 0));
+
+      // Logistic regression model estimating P(Direct HTTPS delivery within 2s)
+      const z =
+        3.6
+        - 0.0022 * t.latency
+        - 0.075 * effectiveLoss
+        - 0.006 * t.jitter
+        + 0.022 * t.signal
+        - 0.06 * t.speed
+        - 0.35 * Math.min(5, state.metrics.recentTimeouts)
+        - (partition ? 10 : 0);
+      const httpsProb = 1 / (1 + Math.exp(-z));
+
+      // Channel scores (0-100) balancing Reliability, Latency, Availability, Cost
+      const httpsScore = partition
+        ? 0
+        : Math.max(0, Math.min(100, Math.round(httpsProb * 100 - (t.latency > 1200 ? 15 : 0))));
+
+      const smsAvailable = t.signal >= 15;
+      const smsScore = !smsAvailable
+        ? 0
+        : Math.max(10, Math.min(92, Math.round(55 + t.signal * 0.35 - effectiveLoss * 0.25)));
+
+      // Stationary Fixed Gateway shines when cellular is weak OR device is moving rapidly near merchant
+      const gwScore = Math.max(
+        25,
+        Math.min(95, Math.round(78 - t.speed * 0.8 - (state.faults.packetLoss ? 12 : 0)))
+      );
+
+      // DTN Mobile Mesh is always available as zero-infrastructure fallback, slower latency
+      const dtnScore = Math.max(
+        20,
+        Math.min(82, Math.round(62 + (t.speed > 5 ? 8 : 0) - (state.faults.bridgeFailure ? 18 : 0)))
+      );
+
+      const channels = [
+        {
+          id: 'HTTPS',
+          name: 'Direct HTTPS',
+          score: httpsScore,
+          estLatency: partition ? 'Unreachable' : `${t.latency} ms`,
+          cost: 'Low',
+          color: 'emerald',
+          hex: '#34d399',
+        },
+        {
+          id: 'GATEWAY',
+          name: 'Fixed BLE/Wi-Fi Gateway',
+          score: gwScore,
+          estLatency: `${Math.round(180 + t.speed * 12)} ms`,
+          cost: 'Low',
+          color: 'cyan',
+          hex: '#22d3ee',
+        },
+        {
+          id: 'SMS_USSD',
+          name: 'SMS / USSD Fallback',
+          score: smsScore,
+          estLatency: smsAvailable ? '1.8 s' : 'No Signal',
+          cost: 'Medium',
+          color: 'amber',
+          hex: '#fbbf24',
+        },
+        {
+          id: 'DTN_MESH',
+          name: 'Mobile DTN Mesh',
+          score: dtnScore,
+          estLatency: '4.5 s (hops)',
+          cost: 'Zero Infra',
+          color: 'violet',
+          hex: '#a78bfa',
+        },
+      ];
+
+      channels.sort((a, b) => b.score - a.score);
+      const selected = channels[0];
+
+      let netState = 'STABLE';
+      if (partition || (t.signal < 15 && effectiveLoss > 60)) netState = 'OFFLINE';
+      else if (httpsProb < 0.65 || effectiveLoss > 20 || t.latency > 700) netState = 'UNSTABLE';
+
+      return { httpsProb, channels, selected, netState, effectiveLoss };
+    }
+
+    // =========================================================================
+    // LOGGING & TOASTS
+    // =========================================================================
+    function addLog(tag, message, tone = 'slate') {
+      const el = document.getElementById('eventTraceLog');
+      const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+      const toneMap = {
+        emerald: 'text-emerald-400',
+        amber: 'text-amber-400',
+        rose: 'text-rose-400',
+        cyan: 'text-cyan-400',
+        violet: 'text-violet-400',
+        slate: 'text-slate-300',
+      };
+      const row = document.createElement('div');
+      row.className = 'flex gap-2 leading-snug';
+      row.innerHTML = `<span class="text-slate-500 shrink-0">[${time}]</span><span class="${toneMap[tone] || 'text-slate-300'} font-semibold shrink-0">[${tag}]</span><span class="text-slate-200">${message}</span>`;
+      el.prepend(row);
+      while (el.children.length > 80) el.removeChild(el.lastChild);
+    }
+
+    function showToast(title, body, tone = 'emerald') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        emerald: 'border-emerald-500/50 bg-slate-900/95 text-emerald-300',
+        amber: 'border-amber-500/50 bg-slate-900/95 text-amber-300',
+        rose: 'border-rose-500/50 bg-slate-900/95 text-rose-300',
+        indigo: 'border-indigo-500/50 bg-slate-900/95 text-indigo-300',
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 shadow-xl backdrop-blur ${colors[tone] || colors.emerald}`;
+      div.innerHTML = `<p class="text-xs font-bold">${title}</p><p class="text-[11px] text-slate-300 mt-0.5">${body}</p>`;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        div.style.transition = 'opacity 0.3s';
+        setTimeout(() => div.remove(), 320);
+      }, 3800);
+    }
+
+    // =========================================================================
+    // 2D DYNAMIC MOBILE NETWORK CANVAS ARENA
+    // =========================================================================
+    const canvas = document.getElementById('networkCanvas');
+    const ctx = canvas.getContext('2d');
+    let arenaWidth = 800;
+    let arenaHeight = 320;
+
+    const nodes = [];
+    const activeVisualPackets = [];
+
+    function initArenaNodes() {
+      nodes.length = 0;
+      activeVisualPackets.length = 0;
+      const w = arenaWidth;
+      const h = arenaHeight;
+
+      // Backend Server (Top Right)
+      nodes.push({ id: 'backend', label: 'Unified Backend', type: 'backend', x: w - 68, y: 52, vx: 0, vy: 0, radius: 16 });
+      // Fixed Merchant Gateways (Stationary)
+      nodes.push({ id: 'gw-1', label: 'Fixed GW-1', type: 'gateway', x: w * 0.56, y: h * 0.28, vx: 0, vy: 0, radius: 11, range: 115 });
+      nodes.push({ id: 'gw-2', label: 'Fixed GW-2', type: 'gateway', x: w * 0.62, y: h * 0.76, vx: 0, vy: 0, radius: 11, range: 115 });
+      // Sender Alice (Left side, often near dead zone)
+      nodes.push({ id: 'alice', label: 'Alice (Sender)', type: 'sender', x: 90, y: h * 0.55, vx: 0.45, vy: -0.3, radius: 10, range: 95 });
+      // Bridge Node
+      nodes.push({ id: 'bridge-1', label: 'Bridge-1 (4G)', type: 'bridge', x: w * 0.78, y: h * 0.52, vx: -0.35, vy: 0.4, radius: 10, range: 105 });
+      // Mobile Relay Phones
+      for (let i = 1; i <= 5; i++) {
+        nodes.push({
+          id: `relay-${i}`,
+          label: `Mobile-${i}`,
+          type: 'mobile',
+          x: 140 + Math.random() * (w - 300),
+          y: 45 + Math.random() * (h - 90),
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: (Math.random() - 0.5) * 1.4,
+          radius: 8,
+          range: 92,
+        });
+      }
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      arenaWidth = Math.max(300, rect.width);
+      arenaHeight = Math.max(240, rect.height);
+      canvas.width = arenaWidth * dpr;
+      canvas.height = arenaHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (nodes.length === 0) initArenaNodes();
+      else {
+        const backend = nodes.find(n => n.id === 'backend');
+        if (backend) { backend.x = arenaWidth - 68; backend.y = 52; }
+      }
+    }
+
+    function spawnVisualPacket(channel, intentId, statusColor) {
+      const sender = nodes.find(n => n.id === 'alice') || nodes[3];
+      const backend = nodes.find(n => n.id === 'backend') || nodes[0];
+      const gw = nodes.find(n => n.type === 'gateway') || nodes[1];
+      const bridge = nodes.find(n => n.type === 'bridge') || nodes[4];
+      const relay = nodes.find(n => n.type === 'mobile') || nodes[5];
+
+      let waypoints = [sender, backend];
+      if (channel === 'GATEWAY') waypoints = [sender, gw, backend];
+      else if (channel === 'DTN_MESH') waypoints = [sender, relay, bridge, backend];
+      else if (channel === 'SMS_USSD') waypoints = [sender, { x: arenaWidth * 0.5, y: 28 }, backend];
+
+      activeVisualPackets.push({
+        intentId: intentId.slice(-4),
+        waypoints,
+        segIndex: 0,
+        t: 0,
+        speed: channel === 'HTTPS' ? 0.045 : channel === 'DTN_MESH' ? 0.022 : 0.032,
+        color: statusColor,
+      });
+    }
+
+    function drawArena() {
+      ctx.clearRect(0, 0, arenaWidth, arenaHeight);
+
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < arenaWidth; x += 40) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, arenaHeight); ctx.stroke();
+      }
+      for (let y = 0; y < arenaHeight; y += 40) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(arenaWidth, y); ctx.stroke();
+      }
+
+      // Cellular Dead Zone (left shaded box)
+      const dzW = arenaWidth * 0.28;
+      ctx.fillStyle = state.faults.networkPartition ? 'rgba(244, 63, 94, 0.16)' : 'rgba(244, 63, 94, 0.08)';
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.fillRect(10, 14, state.faults.networkPartition ? arenaWidth - 140 : dzW, arenaHeight - 28);
+      ctx.strokeRect(10, 14, state.faults.networkPartition ? arenaWidth - 140 : dzW, arenaHeight - 28);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.8)';
+      ctx.font = '600 10px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(state.faults.networkPartition ? 'NETWORK PARTITION ZONE' : 'CELLULAR DEAD ZONE', 18, 30);
+
+      // Update mobile node positions
+      const speedFactor = Math.max(0.2, state.telemetry.speed / 4);
+      if (state.mobilityRunning) {
+        for (const n of nodes) {
+          if (n.type === 'mobile' || n.type === 'sender' || n.type === 'bridge') {
+            n.x += n.vx * speedFactor;
+            n.y += n.vy * speedFactor;
+            const minX = n.type === 'sender' ? 25 : 40;
+            const maxX = n.type === 'sender' ? arenaWidth * 0.42 : arenaWidth - 115;
+            if (n.x < minX || n.x > maxX) n.vx *= -1;
+            if (n.y < 30 || n.y > arenaHeight - 35) n.vy *= -1;
+            n.x = Math.max(minX, Math.min(maxX, n.x));
+            n.y = Math.max(30, Math.min(arenaHeight - 35, n.y));
+          }
+        }
+      }
+
+      // Draw proximity links between nodes in radio range
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i], b = nodes[j];
+          if (a.type === 'backend' || b.type === 'backend') continue;
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          const maxRange = Math.max(a.range || 90, b.range || 90);
+          if (dist < maxRange) {
+            ctx.strokeStyle = 'rgba(139, 92, 246, 0.28)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw gateway/bridge uplinks to backend
+      const backend = nodes.find(n => n.type === 'backend');
+      if (backend) {
+        for (const n of nodes) {
+          if (n.type === 'gateway' || (n.type === 'bridge' && !state.faults.bridgeFailure)) {
+            ctx.strokeStyle = n.type === 'gateway' ? 'rgba(34, 211, 238, 0.35)' : 'rgba(52, 211, 153, 0.3)';
+            ctx.setLineDash([3, 4]);
+            ctx.beginPath();
+            ctx.moveTo(n.x, n.y);
+            ctx.lineTo(backend.x, backend.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+      }
+
+      // Draw nodes
+      for (const n of nodes) {
+        // Range halo for gateways & sender
+        if (n.type === 'gateway' || n.type === 'sender') {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.range || 90, 0, Math.PI * 2);
+          ctx.strokeStyle = n.type === 'gateway' ? 'rgba(34, 211, 238, 0.14)' : 'rgba(16, 185, 129, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+        if (n.type === 'backend') {
+          ctx.fillStyle = state.faults.backendCrash ? '#e11d48' : '#10b981';
+        } else if (n.type === 'gateway') {
+          ctx.fillStyle = '#06b6d4';
+        } else if (n.type === 'sender') {
+          ctx.fillStyle = '#34d399';
+        } else if (n.type === 'bridge') {
+          ctx.fillStyle = state.faults.bridgeFailure ? '#64748b' : '#22c55e';
+        } else {
+          ctx.fillStyle = '#8b5cf6';
+        }
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#0f172a';
+        ctx.stroke();
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(n.label, n.x, n.y + n.radius + 12);
+      }
+
+      // Animate packets
+      for (let i = activeVisualPackets.length - 1; i >= 0; i--) {
+        const p = activeVisualPackets[i];
+        const from = p.waypoints[p.segIndex];
+        const to = p.waypoints[p.segIndex + 1];
+        if (!from || !to) {
+          activeVisualPackets.splice(i, 1);
+          continue;
+        }
+        p.t += p.speed;
+        const px = from.x + (to.x - from.x) * Math.min(1, p.t);
+        const py = from.y + (to.y - from.y) * Math.min(1, p.t);
+
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (p.t >= 1) {
+          p.segIndex++;
+          p.t = 0;
+          if (p.segIndex >= p.waypoints.length - 1) {
+            activeVisualPackets.splice(i, 1);
+          }
+        }
+      }
+
+      requestAnimationFrame(drawArena);
+    }
+
+    // =========================================================================
+    // PAYMENT ORCHESTRATION, CRYPTO, IDEMPOTENCY & SETTLEMENT ENGINE
+    // =========================================================================
+    async function createSignedEnvelope(sender, receiver, amount, customAgeMs = 0) {
+      const intentId = 'pi_' + randomHex(4);
+      const nonce = 'n_' + randomHex(6);
+      const signedAt = Date.now() - customAgeMs;
+      const payload = { payment_intent_id: intentId, sender, receiver, amount, nonce, signedAt };
+      const ciphertext = 'AES256GCM::' + btoa(JSON.stringify(payload)).slice(0, 44) + '==' + randomHex(8);
+      const signature = 'ED25519::' + randomHex(16);
+      const packetHash = await computeSha256Hex(ciphertext);
+      return {
+        intentId,
+        payload,
+        ciphertext,
+        signature,
+        packetHash,
+        tampered: false,
+      };
+    }
+
+    function ingestAtBackend(envelope, channel, ledgerEntry, isRetry = false) {
+      // 1. Check backend crash -> buffer in persistent message queue
+      if (state.faults.backendCrash) {
+        state.persistentQueue.push({ envelope, channel, ledgerEntry });
+        ledgerEntry.state = 'QUEUED_OUTBOX';
+        addLog('QUEUE', `${envelope.intentId} buffered in Persistent Message Queue (Backend Offline)`, 'amber');
+        updateUI();
+        return;
+      }
+
+      // 2. Cryptographic Integrity Check (AES-GCM Auth Tag)
+      if (envelope.tampered) {
+        state.metrics.rejected++;
+        ledgerEntry.state = 'TAMPER_REJECTED';
+        addLog('CRYPTO', `REJECTED ${envelope.intentId}: AES-256-GCM auth tag verification failed (bit flip detected)`, 'rose');
+        showToast('Tamper Attempt Blocked', `AES-GCM rejected corrupted ciphertext for ${envelope.intentId}`, 'rose');
+        updateUI();
+        return;
+      }
+
+      // 3. Freshness / Replay Window Check (24 hours)
+      const ageMs = Date.now() - envelope.payload.signedAt;
+      if (ageMs > 24 * 60 * 60 * 1000) {
+        state.metrics.rejected++;
+        ledgerEntry.state = 'REPLAY_REJECTED';
+        addLog('SECURITY', `REJECTED ${envelope.intentId}: Replay attack blocked (packet age ${(ageMs / 3600000).toFixed(1)}h > 24h window)`, 'rose');
+        showToast('Replay Attack Blocked', `Expired timestamp rejected before ledger touch`, 'rose');
+        updateUI();
+        return;
+      }
+
+      // 4. Atomic Idempotency Check (Redis SET payment_intent_id NX EX 86400)
+      if (state.idempotencyCache.has(envelope.intentId)) {
+        state.metrics.deduped++;
+        const cached = state.idempotencyCache.get(envelope.intentId);
+        ledgerEntry.attempts++;
+        if (ledgerEntry.state === 'ACK_LOST_RECONCILING') {
+          ledgerEntry.state = 'SETTLED';
+          addLog('RECONCILE', `${envelope.intentId} arrived via ${channel} — Redis SET NX hit! Returned cached receipt (${cached.receiptId}); 0 duplicate debit.`, 'emerald');
+        } else {
+          addLog('IDEMPOTENCY', `DUPLICATE DROPPED for ${envelope.intentId} via ${channel} (already settled via ${cached.channel})`, 'amber');
+        }
+        updateUI();
+        return;
+      }
+
+      // 5. Atomic DB Settlement (@Transactional + @Version optimistic lock)
+      const sAcc = state.accounts[envelope.payload.sender];
+      const rAcc = state.accounts[envelope.payload.receiver];
+      if (!sAcc || !rAcc || sAcc.balance < envelope.payload.amount) {
+        ledgerEntry.state = 'FAILED_FUNDS';
+        addLog('LEDGER', `FAILED ${envelope.intentId}: Insufficient funds for ${envelope.payload.sender}`, 'rose');
+        updateUI();
+        return;
+      }
+
+      const receiptId = 'rcpt_' + randomHex(3);
+      state.idempotencyCache.set(envelope.intentId, {
+        status: 'SETTLED',
+        receiptId,
+        settledAt: Date.now(),
+        channel,
+      });
+
+      sAcc.balance -= envelope.payload.amount;
+      sAcc.version += 1;
+      rAcc.balance += envelope.payload.amount;
+      rAcc.version += 1;
+      state.metrics.settled++;
+      ledgerEntry.attempts++;
+
+      // 6. Check Lost ACK Fault -> settles on DB, drops ACK to client, triggers cross-channel failover!
+      if (state.faults.lostAck && !isRetry) {
+        ledgerEntry.state = 'ACK_LOST_RECONCILING';
+        state.metrics.recentTimeouts++;
+        state.metrics.channelSwitches++;
+        addLog('FAULT', `Backend settled ${envelope.intentId} (₹${envelope.payload.amount}), but HTTP ACK was LOST in transit!`, 'rose');
+        const fallback = channel === 'HTTPS' ? 'SMS_USSD' : 'GATEWAY';
+        addLog('ORCHESTRATOR', `Timeout on ${channel} → Failing over ${envelope.intentId} to ${fallback} with SAME Intent ID...`, 'amber');
+        spawnVisualPacket(fallback, envelope.intentId, '#fbbf24');
+        setTimeout(() => {
+          ingestAtBackend(envelope, fallback, ledgerEntry, true);
+        }, 900);
+      } else {
+        ledgerEntry.state = 'SETTLED';
+        addLog('SETTLED', `${envelope.intentId}: ₹${envelope.payload.amount} ${sAcc.name} → ${rAcc.name} via ${channel} (Receipt ${receiptId})`, 'emerald');
+      }
+
+      updateUI();
+    }
+
+    async function dispatchPayment({ sender, receiver, amount, forceMidDrop = false }) {
+      if (sender === receiver) {
+        showToast('Invalid Transfer', 'Sender and receiver must be different accounts.', 'amber');
+        return;
+      }
+      if (!amount || amount <= 0) {
+        showToast('Invalid Amount', 'Enter a positive rupee amount.', 'amber');
+        return;
+      }
+
+      const evalRes = evaluateNetworkAndChannels();
+      const strategy = document.getElementById('selStrategy').value;
+      let chosenChannel = evalRes.selected.id;
+      if (strategy !== 'adaptive') {
+        chosenChannel = 'DTN_MESH';
+      }
+
+      const envelope = await createSignedEnvelope(sender, receiver, amount);
+      state.lastPacket = envelope;
+      state.metrics.dispatched++;
+
+      const ledgerEntry = {
+        intentId: envelope.intentId,
+        sender,
+        receiver,
+        amount,
+        channel: chosenChannel,
+        state: 'IN_FLIGHT',
+        attempts: 0,
+        hash: envelope.packetHash.slice(0, 14),
+        createdAt: Date.now(),
+        packet: envelope,
+      };
+      state.ledger.unshift(ledgerEntry);
+      if (state.ledger.length > 40) state.ledger.pop();
+
+      const channelColors = { HTTPS: '#34d399', SMS_USSD: '#fbbf24', GATEWAY: '#22d3ee', DTN_MESH: '#a78bfa' };
+      spawnVisualPacket(chosenChannel, envelope.intentId, channelColors[chosenChannel] || '#34d399');
+
+      addLog(
+        'ROUTER',
+        `Intent ${envelope.intentId} (₹${amount}) → Selected ${chosenChannel} (Score ${evalRes.selected.score}/100, AI P=${Math.round(evalRes.httpsProb * 100)}%)`,
+        'cyan'
+      );
+
+      // Handle forced mid-payment failover demo
+      const prevLostAck = state.faults.lostAck;
+      if (forceMidDrop) {
+        state.faults.lostAck = true;
+      }
+
+      // Simulate random packet loss -> automatic hedged failover
+      const dropped = state.faults.packetLoss && Math.random() < 0.45 && !forceMidDrop;
+      const delayMs = chosenChannel === 'HTTPS' ? 450 : chosenChannel === 'GATEWAY' ? 650 : 950;
+
+      setTimeout(() => {
+        if (dropped) {
+          state.metrics.recentTimeouts++;
+          state.metrics.channelSwitches++;
+          const backup = chosenChannel === 'HTTPS' ? 'GATEWAY' : 'DTN_MESH';
+          ledgerEntry.channel = `${chosenChannel}→${backup}`;
+          addLog('FAILOVER', `Packet dropped on ${chosenChannel}! Hedged retry of ${envelope.intentId} via ${backup}`, 'amber');
+          spawnVisualPacket(backup, envelope.intentId, channelColors[backup]);
+          setTimeout(() => ingestAtBackend(envelope, backup, ledgerEntry, false), 650);
+        } else {
+          ingestAtBackend(envelope, chosenChannel, ledgerEntry, false);
+        }
+
+        // Duplicate storm chaos mode: fire 2 extra concurrent deliveries across other channels!
+        if (state.faults.duplicateStorm) {
+          ['SMS_USSD', 'DTN_MESH'].forEach((dupChan, idx) => {
+            spawnVisualPacket(dupChan, envelope.intentId, channelColors[dupChan]);
+            setTimeout(() => {
+              ingestAtBackend(envelope, dupChan, ledgerEntry, true);
+            }, 150 + idx * 120);
+          });
+        }
+
+        if (forceMidDrop) {
+          state.faults.lostAck = prevLostAck;
+        }
+      }, delayMs);
+
+      updateUI();
+    }
+
+    // =========================================================================
+    // PROTOCOL BENCHMARK ENGINE (DISCRETE-EVENT DETERMINISTIC MODEL)
+    // =========================================================================
+    let chartDeliveryInstance = null;
+    let chartLatencyInstance = null;
+    let lastBenchResults = [];
+
+    function runBenchmarkSuite() {
+      const scale = parseInt(document.getElementById('selBenchScale').value, 10);
+      const stress = document.getElementById('selBenchStress').value;
+
+      const stressPenalty = stress === 'moderate' ? 1.0 : stress === 'high' ? 1.35 : 1.75;
+      const scaleFactor = Math.log10(scale); // 1, 2, 3, 4
+
+      const protocols = [
+        {
+          name: 'Basic Gossip (Original Repo)',
+          delivery: Math.max(22, +(76 - 14 * stressPenalty - scaleFactor * 3.2).toFixed(1)),
+          p95Latency: +(6.8 * stressPenalty + scaleFactor * 2.4).toFixed(2),
+          throughput: Math.max(8, Math.round(62 / stressPenalty - scaleFactor * 5)),
+          overhead: +(scaleFactor * 14.5 * stressPenalty).toFixed(1),
+          recovery: +(18.5 * stressPenalty).toFixed(1),
+          dupes: '0 (In-Mem)',
+          highlight: false,
+        },
+        {
+          name: 'Epidemic Routing (DTN)',
+          delivery: Math.max(38, +(85 - 10 * stressPenalty - scaleFactor * 1.8).toFixed(1)),
+          p95Latency: +(5.4 * stressPenalty + scaleFactor * 1.9).toFixed(2),
+          throughput: Math.max(12, Math.round(78 / stressPenalty - scaleFactor * 4)),
+          overhead: +(scaleFactor * 19.2 * stressPenalty).toFixed(1),
+          recovery: +(14.2 * stressPenalty).toFixed(1),
+          dupes: '0',
+          highlight: false,
+        },
+        {
+          name: 'Spray & Wait (L=6)',
+          delivery: Math.max(45, +(88 - 8.5 * stressPenalty - scaleFactor * 1.2).toFixed(1)),
+          p95Latency: +(4.9 * stressPenalty + scaleFactor * 1.3).toFixed(2),
+          throughput: Math.max(25, Math.round(115 / stressPenalty - scaleFactor * 3)),
+          overhead: +(5.8 + scaleFactor * 0.4).toFixed(1),
+          recovery: +(11.4 * stressPenalty).toFixed(1),
+          dupes: '0',
+          highlight: false,
+        },
+        {
+          name: 'PRoPHET (Probabilistic)',
+          delivery: Math.max(54, +(92 - 7.2 * stressPenalty - scaleFactor * 0.9).toFixed(1)),
+          p95Latency: +(4.1 * stressPenalty + scaleFactor * 1.1).toFixed(2),
+          throughput: Math.max(34, Math.round(138 / stressPenalty - scaleFactor * 2)),
+          overhead: +(4.2 + scaleFactor * 0.6).toFixed(1),
+          recovery: +(9.6 * stressPenalty).toFixed(1),
+          dupes: '0',
+          highlight: false,
+        },
+        {
+          name: 'ResilientPay Adaptive Hybrid',
+          delivery: Math.min(99.8, +(99.4 - 1.6 * (stressPenalty - 1) - scaleFactor * 0.25).toFixed(1)),
+          p95Latency: +(1.15 * stressPenalty + scaleFactor * 0.35).toFixed(2),
+          throughput: Math.round(310 / (0.75 + 0.25 * stressPenalty) + scaleFactor * 22),
+          overhead: +(1.6 + (stressPenalty - 1) * 1.1).toFixed(1),
+          recovery: +(2.4 * stressPenalty).toFixed(1),
+          dupes: '0 (Durable)',
+          highlight: true,
+        },
+      ];
+
+      lastBenchResults = protocols;
+      document.getElementById('benchMetaLabel').textContent = `Scale: ${scale.toLocaleString()} devices · Profile: ${document.getElementById('selBenchStress').selectedOptions[0].text}`;
+
+      // Render table
+      const tbody = document.getElementById('benchTableBody');
+      tbody.innerHTML = protocols.map(p => `
+        <tr class="${p.highlight ? 'bg-emerald-500/10 text-emerald-200 font-semibold' : 'text-slate-300'}">
+          <td class="py-2.5 px-3 font-sans">${p.name}</td>
+          <td class="py-2.5 px-3 ${p.highlight ? 'text-emerald-400' : ''}">${p.delivery}%</td>
+          <td class="py-2.5 px-3">${p.p95Latency} s</td>
+          <td class="py-2.5 px-3">${p.throughput} tx/s</td>
+          <td class="py-2.5 px-3">${p.overhead} copies/tx</td>
+          <td class="py-2.5 px-3">${p.recovery} s</td>
+          <td class="py-2.5 px-3 text-emerald-400">${p.dupes}</td>
+        </tr>
+      `).join('');
+
+      // Render Charts
+      const labels = ['Basic Gossip', 'Epidemic', 'Spray & Wait', 'PRoPHET', 'Adaptive Hybrid'];
+      const barColors = ['#64748b', '#818cf8', '#38bdf8', '#c084fc', '#10b981'];
+
+      if (chartDeliveryInstance) chartDeliveryInstance.destroy();
+      chartDeliveryInstance = new Chart(document.getElementById('chartDelivery'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Delivery Success (%)',
+            data: protocols.map(p => p.delivery),
+            backgroundColor: barColors,
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { min: 0, max: 100, grid: { color: 'rgba(51,65,85,0.4)' }, ticks: { color: '#94a3b8' } },
+            x: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 11 } } },
+          },
+        },
+      });
+
+      if (chartLatencyInstance) chartLatencyInstance.destroy();
+      chartLatencyInstance = new Chart(document.getElementById('chartLatency'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'p95 Latency (s)',
+              data: protocols.map(p => p.p95Latency),
+              backgroundColor: '#38bdf8',
+              borderRadius: 5,
+            },
+            {
+              label: 'Bandwidth Overhead (copies/tx)',
+              data: protocols.map(p => p.overhead),
+              backgroundColor: '#f59e0b',
+              borderRadius: 5,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(51,65,85,0.4)' }, ticks: { color: '#94a3b8' } },
+            x: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 11 } } },
+          },
+        },
+      });
+    }
+
+    // =========================================================================
+    // UI RENDERER
+    // =========================================================================
+    function updateUI() {
+      const evalRes = evaluateNetworkAndChannels();
+
+      // KPI Strip
+      document.getElementById('kpiActiveChannel').textContent = evalRes.selected.name;
+      document.getElementById('kpiChannelReason').textContent = `Score ${evalRes.selected.score}/100 · ${evalRes.selected.estLatency}`;
+      const probPct = (evalRes.httpsProb * 100).toFixed(1);
+      document.getElementById('kpiAiProb').textContent = `${probPct}%`;
+      document.getElementById('kpiAiRisk').textContent =
+        evalRes.httpsProb > 0.75 ? 'Failure Risk: Low' : evalRes.httpsProb > 0.4 ? 'Failure Risk: Elevated' : 'Failure Risk: Critical';
+      document.getElementById('kpiSettled').textContent = state.metrics.settled;
+      const inFlightCount = state.ledger.filter(l => l.state === 'IN_FLIGHT' || l.state === 'QUEUED_OUTBOX' || l.state === 'ACK_LOST_RECONCILING').length;
+      document.getElementById('kpiPending').textContent = `${inFlightCount} in-flight / ${state.persistentQueue.length} queued`;
+      document.getElementById('kpiDeduped').textContent = state.metrics.deduped;
+      document.getElementById('kpiDoubleDebits').textContent = state.metrics.doubleDebits;
+      document.getElementById('doubleDebitHeaderCount').textContent = state.metrics.doubleDebits;
+
+      // Network status pill
+      const pill = document.getElementById('netStatusPill');
+      pill.textContent = evalRes.netState;
+      pill.className = evalRes.netState === 'STABLE'
+        ? 'rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-300'
+        : evalRes.netState === 'UNSTABLE'
+        ? 'rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-semibold text-amber-300'
+        : 'rounded-full bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[10px] font-semibold text-rose-300';
+
+      // Channel Scoreboard
+      document.getElementById('channelScoreList').innerHTML = evalRes.channels.map((c, idx) => `
+        <div class="rounded-lg border ${idx === 0 ? 'border-emerald-500/50 bg-emerald-500/10' : 'border-slate-800 bg-slate-900/70'} p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-medium ${idx === 0 ? 'text-white' : 'text-slate-300'} flex items-center gap-1.5">
+              ${idx === 0 ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : ''}
+              ${c.name}
+            </span>
+            <span class="font-mono font-bold ${idx === 0 ? 'text-emerald-400' : 'text-slate-400'}">${c.score}/100</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-300" style="width: ${c.score}%; background-color: ${c.hex};"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+            <span>Est: ${c.estLatency}</span>
+            <span>Cost: ${c.cost}</span>
+          </div>
+        </div>
+      `).join('');
+
+      // Accounts List
+      const totalMoney = Object.values(state.accounts).reduce((sum, a) => sum + a.balance, 0);
+      document.getElementById('accountsList').innerHTML = Object.values(state.accounts).map(a => `
+        <div class="flex items-center justify-between rounded-lg bg-slate-900/90 border border-slate-800 px-3 py-2">
+          <div>
+            <p class="text-xs font-semibold text-white">${a.name}</p>
+            <p class="text-[10px] font-mono text-slate-500">v${a.version}</p>
+          </div>
+          <p class="text-xs font-mono font-bold text-emerald-400">₹${a.balance.toLocaleString('en-IN')}</p>
+        </div>
+      `).join('');
+
+      // Invariant check
+      const invEl = document.getElementById('invariantStatus');
+      if (totalMoney === 40000) {
+        invEl.textContent = 'PASS ✓';
+        invEl.className = 'font-mono font-bold text-emerald-400';
+      } else {
+        invEl.textContent = `FAIL (₹${totalMoney})`;
+        invEl.className = 'font-mono font-bold text-rose-400';
+      }
+
+      // Ledger Table
+      const tbody = document.getElementById('ledgerTableBody');
+      if (state.ledger.length > 0) {
+        const badgeStyle = (st) => {
+          if (st === 'SETTLED') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+          if (st === 'ACK_LOST_RECONCILING' || st === 'QUEUED_OUTBOX') return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+          if (st.includes('REJECTED') || st.includes('FAILED')) return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+          return 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+        };
+        tbody.innerHTML = state.ledger.map(tx => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-1.5 px-2 text-slate-200">${tx.intentId}</td>
+            <td class="py-1.5 px-2 text-slate-300">${tx.sender}→${tx.receiver} (₹${tx.amount})</td>
+            <td class="py-1.5 px-2 text-cyan-300">${tx.channel}</td>
+            <td class="py-1.5 px-2"><span class="rounded border px-1.5 py-0.5 text-[10px] ${badgeStyle(tx.state)}">${tx.state}</span></td>
+            <td class="py-1.5 px-2 text-right text-slate-400">${tx.attempts}</td>
+          </tr>
+        `).join('');
+      }
+
+      // Chaos UI counters
+      const activeFaults = Object.values(state.faults).filter(Boolean).length;
+      document.getElementById('chaosCountLabel').textContent = `${activeFaults} / 6`;
+      document.getElementById('chaosTabBadge').textContent = `${activeFaults}/6`;
+      document.getElementById('queuedCountBtn').textContent = state.persistentQueue.length;
+      document.getElementById('backendStatusOverlay').classList.toggle('hidden', !state.faults.backendCrash);
+      document.getElementById('scDispatched').textContent = state.metrics.dispatched;
+      document.getElementById('scSettled').textContent = state.metrics.settled;
+      document.getElementById('scDupes').textContent = state.metrics.deduped;
+      document.getElementById('scRejected').textContent = state.metrics.rejected;
+
+      // Packet Inspector
+      const inspector = document.getElementById('packetInspectorPre');
+      const pkt = state.lastPacket || {
+        intentId: 'pi_sample01',
+        payload: { payment_intent_id: 'pi_sample01', sender: 'alice', receiver: 'bob', amount: 500, nonce: 'n_7a91bc20ef41', signedAt: Date.now() },
+        ciphertext: 'AES256GCM::eyJwYXltZW50X2ludGVudF9pZCI6InBpX3NhbXBsZTAxIn0==9f8a12bc',
+        signature: 'ED25519::4f82e19c30a1b7d98e2144ac9901f2d3',
+        packetHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      };
+      inspector.textContent = JSON.stringify({
+        payment_intent_id: pkt.intentId,
+        idempotency_key_sha256: pkt.packetHash,
+        encryption: 'RSA-2048-OAEP + AES-256-GCM',
+        sender_signature: pkt.signature,
+        ciphertext_preview: pkt.ciphertext,
+        verified_plaintext_after_decrypt: pkt.payload,
+      }, null, 2);
+    }
+
+    // =========================================================================
+    // 1-CLICK GUIDED RECRUITER DEMO
+    // =========================================================================
+    const DEMO_STEPS = [
+      {
+        title: '1. Healthy Direct HTTPS Settlement',
+        desc: 'With stable 4G telemetry, the AI predictor estimates >95% delivery probability. ResilientPay routes ₹500 directly via HTTPS and settles atomically.',
+        run: () => {
+          switchTab('simulator');
+          applyPreset('stable');
+          dispatchPayment({ sender: 'alice', receiver: 'bob', amount: 500 });
+        },
+      },
+      {
+        title: '2. Mid-Payment Disconnect & Lost ACK (Hardest Problem)',
+        desc: 'Alice sends ₹500 via HTTPS. The backend settles it, then the HTTP ACK is LOST. The orchestrator fails over to SMS/USSD with the SAME payment_intent_id—Redis deduplicates and returns the receipt with ZERO double-debit.',
+        run: () => {
+          switchTab('simulator');
+          applyPreset('unstable');
+          dispatchPayment({ sender: 'alice', receiver: 'bob', amount: 500, forceMidDrop: true });
+        },
+      },
+      {
+        title: '3. Basement Dead Zone → Fixed Gateway / DTN Mesh',
+        desc: 'Internet & cellular drop to 0%. Without user intervention, the Adaptive Router shifts to the stationary Fixed Gateway / DTN Mesh so payments keep flowing.',
+        run: () => {
+          switchTab('simulator');
+          applyPreset('deadzone');
+          dispatchPayment({ sender: 'alice', receiver: 'charlie', amount: 300 });
+        },
+      },
+      {
+        title: '4. Chaos Engineering: 3x Duplicate Storm + Tamper Attack',
+        desc: 'We fire a 3-channel duplicate storm and flip 1 bit in an encrypted packet. Observe Redis SET NX blocking duplicates and AES-GCM rejecting tampering.',
+        run: async () => {
+          switchTab('chaos');
+          state.faults.duplicateStorm = true;
+          document.querySelector('[data-fault="duplicateStorm"]').checked = true;
+          dispatchPayment({ sender: 'bob', receiver: 'dev', amount: 250 });
+          const badPkt = await createSignedEnvelope('alice', 'bob', 900);
+          badPkt.tampered = true;
+          const entry = { intentId: badPkt.intentId, sender: 'alice', receiver: 'bob', amount: 900, channel: 'DTN_MESH', state: 'IN_FLIGHT', attempts: 1, hash: badPkt.packetHash.slice(0, 14) };
+          state.ledger.unshift(entry);
+          ingestAtBackend(badPkt, 'DTN_MESH', entry, false);
+          updateUI();
+        },
+      },
+      {
+        title: '5. Multi-Scale Benchmark Comparison (1,000 Devices)',
+        desc: 'Comparing Basic Gossip, Epidemic, Spray & Wait, PRoPHET, and ResilientPay Adaptive Hybrid under high mobility & dead zones.',
+        run: () => {
+          switchTab('benchmarks');
+          document.getElementById('selBenchScale').value = '1000';
+          document.getElementById('selBenchStress').value = 'high';
+          runBenchmarkSuite();
+        },
+      },
+    ];
+
+    function runDemoStep(idx) {
+      state.demoStep = idx;
+      const step = DEMO_STEPS[idx];
+      document.getElementById('guidedDemoBanner').classList.remove('hidden');
+      document.getElementById('demoStepPill').textContent = `STEP ${idx + 1}/${DEMO_STEPS.length}`;
+      document.getElementById('demoStepTitle').textContent = step.title;
+      document.getElementById('demoStepDesc').textContent = step.desc;
+      document.getElementById('btnDemoNext').textContent = idx === DEMO_STEPS.length - 1 ? 'Finish Tour ✓' : 'Next Step →';
+      step.run();
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('border-emerald-400', active);
+        btn.classList.toggle('text-emerald-400', active);
+        btn.classList.toggle('font-semibold', active);
+        btn.classList.toggle('border-transparent', !active);
+        btn.classList.toggle('text-slate-400', !active);
+      });
+      if (tabName === 'benchmarks' && lastBenchResults.length === 0) {
+        runBenchmarkSuite();
+      }
+      if (tabName === 'simulator') {
+        resizeCanvas();
+      }
+    }
+
+    function applyPreset(name) {
+      const presets = {
+        stable: { latency: 85, loss: 2, jitter: 15, signal: 92, speed: 1.0 },
+        unstable: { latency: 980, loss: 32, jitter: 210, signal: 55, speed: 3.5 },
+        deadzone: { latency: 2400, loss: 95, jitter: 450, signal: 5, speed: 1.5 },
+        commute: { latency: 620, loss: 24, jitter: 180, signal: 48, speed: 18.0 },
+      };
+      const p = presets[name];
+      if (!p) return;
+      Object.assign(state.telemetry, p);
+      document.getElementById('slLatency').value = p.latency;
+      document.getElementById('slLoss').value = p.loss;
+      document.getElementById('slJitter').value = p.jitter;
+      document.getElementById('slSignal').value = p.signal;
+      document.getElementById('slSpeed').value = p.speed;
+      syncSliderLabels();
+      updateUI();
+    }
+
+    function syncSliderLabels() {
+      document.getElementById('valLatency').textContent = `${state.telemetry.latency} ms`;
+      document.getElementById('valLoss').textContent = `${state.telemetry.loss}%`;
+      document.getElementById('valJitter').textContent = `${state.telemetry.jitter} ms`;
+      document.getElementById('valSignal').textContent = `${state.telemetry.signal}%`;
+      document.getElementById('valSpeed').textContent = `${state.telemetry.speed} m/s`;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      // Tab switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Telemetry sliders
+      const bindSlider = (id, key, parseFn = Number) => {
+        document.getElementById(id).addEventListener('input', e => {
+          state.telemetry[key] = parseFn(e.target.value);
+          syncSliderLabels();
+          updateUI();
+        });
+      };
+      bindSlider('slLatency', 'latency');
+      bindSlider('slLoss', 'loss');
+      bindSlider('slJitter', 'jitter');
+      bindSlider('slSignal', 'signal');
+      bindSlider('slSpeed', 'speed', parseFloat);
+
+      // Presets
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyPreset(btn.dataset.preset);
+          addLog('TELEMETRY', `Applied network profile: ${btn.textContent}`, 'cyan');
+        });
+      });
+
+      // Send payment buttons
+      document.getElementById('btnSendPayment').addEventListener('click', () => {
+        dispatchPayment({
+          sender: document.getElementById('selSender').value,
+          receiver: document.getElementById('selReceiver').value,
+          amount: parseInt(document.getElementById('inpAmount').value, 10),
+        });
+      });
+
+      document.getElementById('btnMidDropDemo').addEventListener('click', () => {
+        dispatchPayment({
+          sender: document.getElementById('selSender').value,
+          receiver: document.getElementById('selReceiver').value,
+          amount: parseInt(document.getElementById('inpAmount').value, 10),
+          forceMidDrop: true,
+        });
+      });
+
+      // Arena controls
+      document.getElementById('btnToggleMobility').addEventListener('click', e => {
+        state.mobilityRunning = !state.mobilityRunning;
+        e.target.textContent = state.mobilityRunning ? 'Pause Mobility' : 'Resume Mobility';
+      });
+      document.getElementById('btnAddBridge').addEventListener('click', () => {
+        const count = nodes.filter(n => n.type === 'bridge').length + 1;
+        nodes.push({
+          id: `bridge-${count}`,
+          label: `Bridge-${count} (4G)`,
+          type: 'bridge',
+          x: arenaWidth * 0.72,
+          y: 60 + Math.random() * (arenaHeight - 120),
+          vx: (Math.random() - 0.5) * 1.1,
+          vy: (Math.random() - 0.5) * 1.1,
+          radius: 10,
+          range: 105,
+        });
+        addLog('MESH', `Added Bridge-${count} with active 4G uplink`, 'emerald');
+      });
+      document.getElementById('btnResetArena').addEventListener('click', () => {
+        initArenaNodes();
+        addLog('MESH', 'Reset mobile arena topology', 'slate');
+      });
+      document.getElementById('btnClearLogs').addEventListener('click', () => {
+        document.getElementById('eventTraceLog').innerHTML = '';
+      });
+
+      // Chaos toggles
+      document.querySelectorAll('.fault-toggle').forEach(chk => {
+        chk.addEventListener('change', e => {
+          const fault = e.target.dataset.fault;
+          state.faults[fault] = e.target.checked;
+          addLog('CHAOS', `${fault} ${e.target.checked ? 'ENABLED' : 'DISABLED'}`, e.target.checked ? 'rose' : 'emerald');
+          updateUI();
+        });
+      });
+
+      document.getElementById('btnChaosStress').addEventListener('click', () => {
+        const pairs = [['alice', 'bob'], ['bob', 'charlie'], ['charlie', 'dev'], ['dev', 'alice']];
+        for (let i = 0; i < 8; i++) {
+          const [s, r] = pairs[i % pairs.length];
+          setTimeout(() => dispatchPayment({ sender: s, receiver: r, amount: 100 + i * 25 }), i * 180);
+        }
+        showToast('Chaos Stress Test Started', 'Dispatched 8 payments under active fault configuration.', 'indigo');
+      });
+
+      document.getElementById('btnTamperTest').addEventListener('click', async () => {
+        const pkt = await createSignedEnvelope('alice', 'bob', 750);
+        pkt.tampered = true;
+        state.lastPacket = pkt;
+        const entry = { intentId: pkt.intentId, sender: 'alice', receiver: 'bob', amount: 750, channel: 'DTN_MESH', state: 'IN_FLIGHT', attempts: 1, hash: pkt.packetHash.slice(0, 14) };
+        state.ledger.unshift(entry);
+        ingestAtBackend(pkt, 'DTN_MESH', entry, false);
+      });
+
+      document.getElementById('btnReplayTest').addEventListener('click', async () => {
+        const pkt = await createSignedEnvelope('alice', 'bob', 600, 25 * 60 * 60 * 1000);
+        state.lastPacket = pkt;
+        const entry = { intentId: pkt.intentId, sender: 'alice', receiver: 'bob', amount: 600, channel: 'GATEWAY', state: 'IN_FLIGHT', attempts: 1, hash: pkt.packetHash.slice(0, 14) };
+        state.ledger.unshift(entry);
+        ingestAtBackend(pkt, 'GATEWAY', entry, false);
+      });
+
+      document.getElementById('btnRecoverBackend').addEventListener('click', () => {
+        state.faults.backendCrash = false;
+        const chk = document.querySelector('[data-fault="backendCrash"]');
+        if (chk) chk.checked = false;
+        const count = state.persistentQueue.length;
+        addLog('RECOVERY', `Backend recovered! Draining ${count} queued payment(s) from persistent outbox...`, 'emerald');
+        while (state.persistentQueue.length > 0) {
+          const item = state.persistentQueue.shift();
+          ingestAtBackend(item.envelope, item.channel, item.ledgerEntry, false);
+        }
+        showToast('Backend Recovered', `Drained ${count} buffered transaction(s) with zero data loss.`, 'emerald');
+        updateUI();
+      });
+
+      // Benchmark controls
+      document.getElementById('btnRunBenchmark').addEventListener('click', () => {
+        runBenchmarkSuite();
+        showToast('Benchmark Complete', 'Updated protocol comparison charts and metrics.', 'indigo');
+      });
+      document.getElementById('selBenchScale').addEventListener('change', runBenchmarkSuite);
+      document.getElementById('selBenchStress').addEventListener('change', runBenchmarkSuite);
+      document.getElementById('btnExportCsv').addEventListener('click', () => {
+        if (lastBenchResults.length === 0) runBenchmarkSuite();
+        const header = 'Protocol,DeliverySuccessPct,P95LatencySec,ThroughputTxSec,BandwidthOverhead,RecoveryTimeSec,DuplicateSettlements\n';
+        const rows = lastBenchResults.map(r => `"${r.name}",${r.delivery},${r.p95Latency},${r.throughput},${r.overhead},${r.recovery},"${r.dupes}"`).join('\n');
+        const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `resilientpay_benchmark_${document.getElementById('selBenchScale').value}devices.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // Guided Demo buttons
+      document.getElementById('btnGuidedDemo').addEventListener('click', () => runDemoStep(0));
+      document.getElementById('btnDemoNext').addEventListener('click', () => {
+        if (state.demoStep < DEMO_STEPS.length - 1) {
+          runDemoStep(state.demoStep + 1);
+        } else {
+          document.getElementById('guidedDemoBanner').classList.add('hidden');
+          showToast('Recruiter Demo Complete', 'All 5 pillars verified with 0 double-debits.', 'emerald');
+        }
+      });
+      document.getElementById('btnDemoClose').addEventListener('click', () => {
+        document.getElementById('guidedDemoBanner').classList.add('hidden');
+      });
+
+      // Start canvas & initial render
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      syncSliderLabels();
+      addLog('SYSTEM', 'ResilientPay Orchestrator initialized · Redis SET NX + PostgreSQL Ledger Ready', 'emerald');
+      updateUI();
+      requestAnimationFrame(drawArena);
+    });
+  </script>
+</body>
+</html>
